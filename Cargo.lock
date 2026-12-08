@@ -343,8 +343,8 @@ dependencies = [
 
 [[package]]
 name = "nemo-px"
-version = "3.2.3"
-source = "git+https://github.com/HamzaAkramv15/nemo?tag=px-v3.2.3#54be94a5d7857de43c96c02d79661e9ba4bede0d"
+version = "3.3.0"
+source = "git+https://github.com/HamzaAkramv15/nemo?tag=px-v3.3.0#d3a0aaee41885cbeceee0b70e81e25df41450966"
 dependencies = [
  "ab_glyph",
  "image",
