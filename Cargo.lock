@@ -328,7 +328,7 @@ dependencies = [
 
 [[package]]
 name = "nemo-greet"
-version = "3.3.0"
+version = "3.3.1"
 dependencies = [
  "calloop",
  "calloop-wayland-source",
