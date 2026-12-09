@@ -22,7 +22,7 @@ const DE: &[(&str, &str)] = &[
     ("Wednesday", "Mittwoch"),
     ("another user", "anderer Benutzer"),
     ("checking…", "prüfe…"),
-    ("demo: the password is nemo, esc to leave", "Demo: das Passwort ist nemo, Esc beendet"),
+    ("demo: the password is neri, esc to leave", "Demo: das Passwort ist neri, Esc beendet"),
     ("enter — log in", "Enter — anmelden"),
     ("going to sleep…", "gehe in den Ruhezustand…"),
     ("no Wayland sessions", "keine Wayland-Sitzungen"),

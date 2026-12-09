@@ -327,14 +327,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "nemo-greet"
+name = "neri-greet"
 version = "3.3.1"
 dependencies = [
  "calloop",
  "calloop-wayland-source",
  "image",
  "libc",
- "nemo-px",
+ "neri-px",
  "serde_json",
  "smithay-client-toolkit",
  "wayland-client",
@@ -342,9 +342,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "nemo-px"
+name = "neri-px"
 version = "3.3.0"
-source = "git+https://github.com/HamzaAkramv15/nemo?tag=px-v3.3.0#d3a0aaee41885cbeceee0b70e81e25df41450966"
+source = "git+https://github.com/HamzaAkramv15/neri?tag=px-v3.3.0#d3a0aaee41885cbeceee0b70e81e25df41450966"
 dependencies = [
  "ab_glyph",
  "image",
