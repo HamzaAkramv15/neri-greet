@@ -184,8 +184,10 @@ system() {
   mkdir -p /etc/greetd
   # before the rename the login screen was called yami: its backup of the system's own config moves to the new name,
   # and a config that says «# yami:» is ours, not the system's
+  # the saved original of the person's login setup keeps its meaning through the renames (yami → nemo → neri)
   [[ -e $CONF.yami-orig && ! -e $CONF.neri-orig ]] && mv -f "$CONF.yami-orig" "$CONF.neri-orig"
-  if [[ -f $CONF ]] && ! head -n1 "$CONF" | grep -q '^# \(neri\|yami\):' && [[ ! -e $CONF.neri-orig ]]; then
+  [[ -e $CONF.nemo-orig && ! -e $CONF.neri-orig ]] && mv -f "$CONF.nemo-orig" "$CONF.neri-orig"
+  if [[ -f $CONF ]] && ! head -n1 "$CONF" | grep -q '^# \(neri\|nemo\|yami\):' && [[ ! -e $CONF.neri-orig ]]; then
     cp -p "$CONF" "$CONF.neri-orig"
   fi
   local vt
