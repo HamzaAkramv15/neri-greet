@@ -172,6 +172,7 @@ system() {
     printf '%s\nniri\n' "$user" >"$tmp" && chown "$g:$gg" "$tmp" && chmod 600 "$tmp" && mv -fT "$tmp" "$STATE/last" || rm -f -- "$tmp"
   fi
   install -Dm755 "$ROOT/greet-session" /usr/local/lib/neri/greet-session
+  install -Dm755 "$ROOT/neri-session" /usr/local/lib/neri/neri-session
   install -Dm644 -t /usr/local/share/neri-greet/fonts "$ROOT/fonts/Tiny5.ttf" "$ROOT/fonts/DotGothic16-Regular.ttf" "$ROOT/fonts/OFL-tiny5.txt" "$ROOT/fonts/OFL-dotgothic16.txt"
   # the pixel cursor: niri of the login screen reads /usr/share/icons only
   if [[ -n $cursor && -d $cursor ]]; then

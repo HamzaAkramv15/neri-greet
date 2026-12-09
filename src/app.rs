@@ -459,6 +459,8 @@ impl App {
                     Some(s) => (s.cmd.clone(), s.env()),
                     None => (vec!["niri-session".to_string()], vec!["XDG_SESSION_TYPE=wayland".to_string()]),
                 };
+                // niri-session через обёртку, если она стоит: Ctrl+C с терминала входа не кончает сеанс, HUP/TERM останавливают niri
+                let cmd = crate::data::wrap_session(cmd, std::path::Path::new("/usr/local/lib/neri/neri-session"));
                 let pass = if g.phase == Phase::Pass {
                     g.typed.clear();
                     Some(text)

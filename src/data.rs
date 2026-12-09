@@ -289,9 +289,33 @@ pub fn sys_lang() -> String {
     t.lines().find_map(|l| l.strip_prefix("LANG=")).map(|v| v.trim_matches('"').to_string()).unwrap_or_default()
 }
 
+/// the session command through Neri's wrapper (neri-session): only the plain `niri-session`, and only when the wrapper is there;
+/// another session (GNOME, Plasma, …) is left alone
+pub fn wrap_session(cmd: Vec<String>, wrapper: &std::path::Path) -> Vec<String> {
+    if cmd.first().map(String::as_str) == Some("niri-session") && wrapper.is_file() {
+        let mut v = vec![wrapper.to_string_lossy().to_string()];
+        v.extend(cmd.into_iter().skip(1));
+        v
+    } else {
+        cmd
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::split_exec;
+    #[test]
+    fn the_niri_session_goes_through_the_wrapper_only_when_it_is_there() {
+        let d = std::env::temp_dir().join(format!("neri-wrap-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        let w = d.join("neri-session");
+        assert_eq!(crate::data::wrap_session(vec!["niri-session".into()], &w), vec!["niri-session"], "no wrapper: unchanged");
+        std::fs::write(&w, "#!/bin/sh\n").unwrap();
+        assert_eq!(crate::data::wrap_session(vec!["niri-session".into()], &w), vec![w.to_string_lossy().to_string()]);
+        assert_eq!(crate::data::wrap_session(vec!["gnome-session".into()], &w), vec!["gnome-session"], "other sessions are left alone");
+        let _ = std::fs::remove_file(&w);
+    }
+
     #[test]
     fn exec() {
         assert_eq!(split_exec("niri-session"), vec!["niri-session"]);
