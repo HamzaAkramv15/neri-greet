@@ -334,7 +334,7 @@ dependencies = [
 
 [[package]]
 name = "neri-greet"
-version = "3.4.2"
+version = "3.4.3"
 dependencies = [
  "calloop",
  "calloop-wayland-source",

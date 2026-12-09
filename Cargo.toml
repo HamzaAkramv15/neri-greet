@@ -1,6 +1,6 @@
 [package]
 name = "neri-greet"
-version = "3.4.2"
+version = "3.4.3"
 edition = "2021"
 description = "Login screen: a greetd greeter inside niri"
 license = "MIT"
