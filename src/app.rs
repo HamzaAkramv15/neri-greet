@@ -550,23 +550,17 @@ impl App {
             }
             Keysym::Up if matches!(g.phase, Phase::Pass | Phase::Name) && g.can_pick() => return self.act(Act::UserPrev, false),
             Keysym::Down if matches!(g.phase, Phase::Pass | Phase::Name) && g.can_pick() => return self.act(Act::UserNext, false),
-            Keysym::BackSpace => g.field.backspace(ctrl),
-            Keysym::Delete => g.field.delete(),
-            Keysym::Left => g.field.left(),
-            Keysym::Right => g.field.right(),
-            Keysym::Home => g.field.home(),
-            Keysym::End => g.field.end(),
-            // по физическим клавишам: и в русской раскладке
-            _ if ctrl && e.raw_code == 30 => g.field.select_all(),
+            // правка поля — общая для всех программ Neri (neri_px::ui::Field::key): слова, отмена, Ctrl+A по положению клавиши (и в
+            // русской раскладке); пароль помечен секретным: его нельзя ни копировать, ни вырезать. Ctrl+U стирает всё
+            _ if self.mods.logo => {}
             _ if ctrl && e.raw_code == 22 => g.field.wipe(),
-            _ if ctrl || self.mods.alt || self.mods.logo => {}
             _ => {
-                if let Some(t) = e.utf8.as_deref().filter(|t| !t.is_empty()) {
-                    if g.field.text.len() < 512 {
-                        g.field.insert(t);
-                        if g.fails > 0 {
-                            g.status.clear();
-                        }
+                let typing = e.utf8.as_deref().is_some_and(|t| !t.is_empty());
+                if !(typing && g.field.text.len() >= 512) {
+                    g.field.secret = !matches!(g.phase, Phase::Name);
+                    let key = neri_px::ui::KeyIn { sym: e.keysym.raw(), code: e.raw_code, text: e.utf8.as_deref(), ctrl, shift: self.mods.shift, alt: self.mods.alt };
+                    if g.field.key(&key) == neri_px::ui::Edited::Changed && g.fails > 0 {
+                        g.status.clear();
                     }
                 }
             }
