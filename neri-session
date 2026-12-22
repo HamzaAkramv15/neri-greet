@@ -6,6 +6,13 @@
 #     not find an old niri still running («already running»), then this wrapper ends.
 # Anything else behaves exactly as `niri-session`.
 trap '' INT QUIT
+# A broken niri config would start niri without Neri's shell (or with the stock config). `neri-shell niri guard` checks it and, if it is broken, puts
+# the last good copy back (the broken one is kept beside it). It never blocks the login: a time limit, and any failure is ignored.
+g="${NERI_SHELL:-$HOME/.local/bin/neri-shell}"
+if [ -x "$g" ]; then
+    mkdir -p "$HOME/.local/state/neri" 2>/dev/null
+    timeout "${NERI_GUARD_TIMEOUT:-10}" "$g" niri guard >> "$HOME/.local/state/neri/guard.log" 2>&1
+fi
 niri-session "$@" &
 child=$!
 stop() {
