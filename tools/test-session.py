@@ -3,11 +3,11 @@
 import os, pty, time, signal, tempfile, sys
 d = tempfile.mkdtemp()
 log = os.path.join(d, "log")
-open(os.path.join(d, "niri-session"), "w").write(f'#!/bin/sh\necho started >> {log}\nwhile [ ! -f {d}/stop ]; do sleep 0.2; done\necho ended >> {log}\n')
+open(os.path.join(d, "niri-session"), "w").write(f'#!/bin/sh\necho started >> {log}\necho "noise on stdout"\necho "noise on stderr" >&2\nwhile [ ! -f {d}/stop ]; do sleep 0.2; done\necho ended >> {log}\n')
 open(os.path.join(d, "systemctl"), "w").write(f'#!/bin/sh\necho "systemctl $@" >> {log}\ntouch {d}/stop\n')
 for f in ("niri-session", "systemctl"):
     os.chmod(os.path.join(d, f), 0o755)
-env = dict(os.environ, PATH=d + ":" + os.environ["PATH"])
+env = dict(os.environ, PATH=d + ":" + os.environ["PATH"], HOME=d)
 pid, fd = pty.fork()
 if pid == 0:
     os.execvpe("sh", ["sh", sys.argv[1]], env)
@@ -20,7 +20,20 @@ os.kill(pid, signal.SIGTERM)    # the login session is told to end
 time.sleep(1.5)
 done = os.waitpid(pid, os.WNOHANG)[0] == pid
 print("after SIGTERM: wrapper gone =", done, "| log =", open(log).read().split("\n")[:-1])
-print("PASS" if alive and done and "systemctl --user stop niri.service" in open(log).read() else "FAIL")
+import select
+shown = b""
+while select.select([fd], [], [], 0.2)[0]:
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    shown += chunk
+quiet = b"noise" not in shown
+kept = os.path.exists(os.path.join(d, ".local/state/neri/session.log")) and "noise on stderr" in open(os.path.join(d, ".local/state/neri/session.log")).read()
+print("nothing of niri-session on the terminal =", quiet, "| kept in the log =", kept)
+print("PASS" if alive and done and quiet and kept and "systemctl --user stop niri.service" in open(log).read() else "FAIL")
 
 # the guard before niri starts: it runs first, and a guard that fails or hangs never keeps the login from starting
 import subprocess, shutil

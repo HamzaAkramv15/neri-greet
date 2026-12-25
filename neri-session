@@ -13,7 +13,10 @@ if [ -x "$g" ]; then
     mkdir -p "$HOME/.local/state/neri" 2>/dev/null
     timeout "${NERI_GUARD_TIMEOUT:-10}" "$g" niri guard >> "$HOME/.local/state/neri/guard.log" 2>&1
 fi
-niri-session "$@" &
+# What niri-session says (systemd's «Calling import-environment without a list of variable names is deprecated») would be printed on the
+# login terminal: the console takes the screen over for a second between the login screen and the desktop and shows it. It goes to a log.
+mkdir -p "$HOME/.local/state/neri" 2>/dev/null
+niri-session "$@" >>"$HOME/.local/state/neri/session.log" 2>&1 &
 child=$!
 stop() {
     systemctl --user stop niri.service 2>/dev/null
