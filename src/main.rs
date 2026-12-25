@@ -55,7 +55,13 @@ fn fonts(look: &Look) -> Fonts {
 
 /// состояние экрана входа из вида шелла, пользователей, сеансов и памяти о прошлом входе
 fn state(v: &serde_json::Value, demo: bool) -> G {
-    let look = Look::from_json(v, None);
+    // the Orbit design is the login screen's: the shell's «hybrid» (the old default, and a settings file with no look) draws as Orbit here;
+    // «pixel» and «plain» keep their own
+    let mut v2 = v.clone();
+    if matches!(v2.get("look").and_then(|x| x.as_str()), None | Some("") | Some("hybrid")) {
+        v2["look"] = serde_json::Value::from("orbit");
+    }
+    let look = Look::from_json(&v2, None);
     i18n::set(&look.lang);
     // формат часов (шелл решает сам: как на столе или свой): AM/PM, если clock12
     neri_px::time::set_hour12(v.get("clock12").and_then(|x| x.as_bool()).unwrap_or(false));

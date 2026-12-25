@@ -480,6 +480,13 @@ impl App {
     }
 
     fn act(&mut self, a: Act, back: bool) {
+        // the round arrow in the Orbit field: the same as Enter
+        if a == Act::Submit {
+            if !matches!(self.g.phase, Phase::Busy | Phase::Done) {
+                self.submit();
+            }
+            return;
+        }
         let g = &mut self.g;
         let busy = matches!(g.phase, Phase::Busy | Phase::Done);
         match a {
