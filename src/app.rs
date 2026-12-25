@@ -65,6 +65,10 @@ struct Out {
     dirty: bool,
     frame_pending: bool,
     anim: bool,
+    /// the last frame drawn here is solid black and its frame callback has not come yet
+    black_sent: bool,
+    /// solid black frames of this screen that were shown
+    black_seen: u32,
 }
 
 pub struct App {
@@ -105,9 +109,9 @@ pub struct App {
     t0: Instant,
     /// первый кадр показан (через столько мс после старта)
     up: Option<u128>,
-    /// уход доигран, чёрный кадр отправлен (когда); показан — можно закрывать niri
-    leaving: Option<Instant>,
-    left: bool,
+    /// the hand-over to the session: fade to black, black frames, exit (handover.rs)
+    ho: crate::handover::Handover,
+    failsafe_armed: bool,
     pub code: i32,
     quit: bool,
 }
@@ -174,8 +178,8 @@ pub fn run(g: G, fonts: Fonts, t0: Instant) -> i32 {
         screens_off: false,
         t0,
         up: None,
-        leaving: None,
-        left: false,
+        ho: Default::default(),
+        failsafe_armed: false,
         // без запуска сеанса выход — сбой (niri пропал, greetd отвалился): greet-session их считает
         code: 2,
         quit: false,
@@ -242,7 +246,7 @@ impl App {
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         layer.commit();
-        self.surfs.push(Out { id, layer, wl: o, w: 0, h: 0, scale: 1.0, frac, vp, pool: None, zones: vec![], configured: false, dirty: true, frame_pending: false, anim: false });
+        self.surfs.push(Out { id, layer, wl: o, w: 0, h: 0, scale: 1.0, frac, vp, pool: None, zones: vec![], configured: false, dirty: true, frame_pending: false, anim: false, black_sent: false, black_seen: 0 });
     }
 
     fn tick(&mut self) {
@@ -284,22 +288,29 @@ impl App {
                 self.draw(i);
             }
         }
-        if self.g.out_done() {
-            match self.leaving {
-                // уход доигран: следующий кадр — чёрный (draw), ждём, когда его покажут
-                None => {
-                    self.leaving = Some(Instant::now());
-                    self.dirty_all();
-                    let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(300)), |_, _, app: &mut App| {
-                        app.flush();
-                        TimeoutAction::Drop
-                    });
-                    self.flush();
-                    return;
+        if self.ho.active() {
+            let now = self.ms() as u64;
+            let level = self.ho.level(now);
+            if (level - self.g.dark).abs() > f32::EPSILON {
+                self.g.dark = level;
+                self.dirty_all();
+                for i in 0..self.surfs.len() {
+                    if self.surfs[i].configured && !self.surfs[i].frame_pending {
+                        self.draw(i);
+                    }
                 }
-                // показан (или монитор не отвечает 250 мс) — выходить
-                Some(t) if self.left || t.elapsed() > Duration::from_millis(250) || self.surfs.is_empty() => self.finish(),
-                _ => {}
+            }
+            let presented = self.surfs.iter().filter(|s| s.configured).map(|s| s.black_seen).min().unwrap_or(0);
+            let screens = self.surfs.iter().any(|s| s.configured);
+            if self.ho.tick(now, presented, screens) == crate::handover::Step::Exit {
+                self.finish();
+            } else if level <= 0.0 && !self.failsafe_armed {
+                // a screen that is off shows no frames: a timer wakes the loop to leave after the failsafe
+                self.failsafe_armed = true;
+                let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(crate::handover::FAILSAFE_MS + 20)), |_, _, app: &mut App| {
+                    app.flush();
+                    TimeoutAction::Drop
+                });
             }
         }
         let _ = self.conn.flush();
@@ -311,6 +322,7 @@ impl App {
             return;
         }
         self.code = 0;
+        eprintln!("neri-greet: hand-over done ({:?}), leaving on black", self.ho.stage());
         let _ = self.conn.flush();
         if !self.g.demo {
             crate::niri::quit();
@@ -354,6 +366,12 @@ impl App {
             crate::draw::draw(&mut ui, &self.g, w, h, main);
             s.zones = std::mem::take(&mut ui.zones);
             s.anim = ui.anim;
+        }
+        if self.g.gone.is_some() {
+            // the fade is a true multiply of the frame, drawn by us, not a pattern of the shell's reveal
+            let out = if up { &mut scratch[..] } else { unsafe { std::slice::from_raw_parts_mut(out_ptr, out_len) } };
+            crate::handover::darken(out, self.g.dark);
+            s.black_sent = self.g.dark <= 0.0;
         }
         if up {
             neri_px::gfx::upscale(&scratch, w, h, unsafe { std::slice::from_raw_parts_mut(out_ptr, out_len) }, pw, ph);
@@ -413,6 +431,10 @@ impl App {
                 g.phase = Phase::Done;
                 g.status.clear();
                 g.gone = Some(Instant::now());
+                // fade length: the SLOW token (350 ms) after the motion settings; 0 with motion off
+                let fade = g.look.dur(crate::handover::FADE_MS);
+                let now = self.t0.elapsed().as_millis() as u64;
+                self.ho.begin(now, fade);
                 self.dirty_all();
             }
             Ev::Lost(why) => {
@@ -650,13 +672,12 @@ impl CompositorHandler for App {
     fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: i32) {}
     fn transform_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_surface::WlSurface, _: wl_output::Transform) {}
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, surf: &wl_surface::WlSurface, _: u32) {
-        let leaving = self.leaving.is_some();
         for s in self.surfs.iter_mut().filter(|s| s.layer.wl_surface() == surf) {
             s.frame_pending = false;
-            // чёрный кадр ухода показан: больше не рисовать, выходить
-            if leaving && !s.dirty {
-                self.left = true;
-                continue;
+            // a solid black frame of the hand-over has been shown
+            if s.black_sent {
+                s.black_sent = false;
+                s.black_seen += 1;
             }
             if s.anim {
                 s.dirty = true;

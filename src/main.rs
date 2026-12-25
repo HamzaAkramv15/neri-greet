@@ -12,6 +12,7 @@ mod app;
 mod data;
 mod draw;
 mod greetd;
+mod handover;
 mod i18n;
 mod kdl;
 mod niri;
@@ -104,6 +105,7 @@ fn state(v: &serde_json::Value, demo: bool) -> G {
         blink: true,
         born: Instant::now(),
         gone: None,
+        dark: 1.0,
         demo,
     };
     g.phase = g.first_phase();
@@ -197,7 +199,7 @@ fn shot(args: &[String]) -> i32 {
     let wall = data::wall();
     let mut fonts = fonts(&Look::from_json(&v, None));
     let mut ic = neri_px::icons::Icons::new("");
-    for target in ["pass", "busy", "wrong", "caps", "keys", "peek", "prompt", "name", "other", "second", "minimal", "demo"] {
+    for target in ["pass", "busy", "wrong", "caps", "keys", "peek", "prompt", "name", "other", "second", "minimal", "demo", "fade-1", "fade-2", "fade-3", "fade-4"] {
         let mut g = state(&v, target == "demo");
         g.opts.list = true;
         g.set_wall(if target == "minimal" { None } else { wall.clone() });
@@ -248,12 +250,27 @@ fn shot(args: &[String]) -> i32 {
                 g.opts.power = false;
                 g.opts.kanji = false;
             }
+            // the hand-over: the scene at 75, 50, 25 and 0 percent of its brightness (the last is the solid black frame)
+            t if t.starts_with("fade-") => {
+                g.field.set("xxxxxx");
+                g.phase = Phase::Done;
+                g.gone = Some(Instant::now());
+                g.dark = match t {
+                    "fade-1" => 0.75,
+                    "fade-2" => 0.5,
+                    "fade-3" => 0.25,
+                    _ => 0.0,
+                };
+            }
             _ => {}
         }
         let mut buf = vec![0u32; (w * h) as usize];
         {
             let mut ui = draw::Ui { cv: neri_px::gfx::Canvas::new(&mut buf, w, h), f: &mut fonts, ic: &mut ic, t: g.look.theme, zones: vec![], ptr: None, down: false, anim: false, blink: true, tr: i18n::tr };
             draw::draw(&mut ui, &g, w, h, target != "second");
+        }
+        if g.gone.is_some() {
+            handover::darken(&mut buf, g.dark);
         }
         let rgba: Vec<u8> = buf.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
         let path = out.join(format!("greet-{target}.png"));

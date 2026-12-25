@@ -86,11 +86,12 @@ pub struct G {
     /// появление; уход — с момента входа
     pub born: Instant,
     pub gone: Option<Instant>,
+    /// brightness of the scene while it leaves (handover.rs): 1 normal, 0 solid black
+    pub dark: f32,
     pub demo: bool,
 }
 
 const IN_MS: f32 = 420.0;
-const OUT_MS: f32 = 260.0;
 
 impl G {
     pub fn user_name(&self) -> String {
@@ -130,9 +131,9 @@ impl G {
     /// проявление: 0..1 при появлении, 1..0 при уходе
     pub fn reveal(&self) -> f32 {
         let d = |ms: f32| self.look.dur(ms);
-        if let Some(g) = self.gone {
-            let k = d(OUT_MS);
-            return if k <= 0.0 { 0.0 } else { 1.0 - (g.elapsed().as_millis() as f32 / k).min(1.0).powi(2) };
+        // leaving: the scene stays whole and handover.rs darkens it; no pattern, no other colour
+        if self.gone.is_some() {
+            return 1.0;
         }
         let k = d(IN_MS);
         if k <= 0.0 {
@@ -140,11 +141,6 @@ impl G {
         }
         let x = (self.born.elapsed().as_millis() as f32 / k).min(1.0);
         1.0 - (1.0 - x).powi(3)
-    }
-
-    /// уход доигран: можно выходить
-    pub fn out_done(&self) -> bool {
-        self.gone.is_some_and(|g| g.elapsed().as_millis() as f32 >= self.look.dur(OUT_MS))
     }
 }
 
@@ -156,8 +152,8 @@ fn layout_label(g: &G) -> String {
 pub fn draw(ui: &mut Ui, g: &G, w: i32, h: i32, main: bool) {
     let t = ui.t;
     let k = g.reveal();
-    if g.gone.is_some() && k <= 0.0 {
-        // ушли: целиком чёрный кадр (его держит экран, пока запускается сеанс)
+    if g.gone.is_some() && g.dark <= 0.0 {
+        // gone: a solid black frame (the screen keeps it while the session starts)
         ui.cv.clear(C(0xff000000));
         ui.anim = true;
         return;
@@ -205,6 +201,9 @@ pub fn draw(ui: &mut Ui, g: &G, w: i32, h: i32, main: bool) {
     }
     if k < 1.0 {
         ui.cv.dissolve(k, 2);
+        ui.anim = true;
+    }
+    if g.gone.is_some() {
         ui.anim = true;
     }
 }

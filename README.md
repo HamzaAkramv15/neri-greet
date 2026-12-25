@@ -15,7 +15,7 @@ KDE, GNOME…).
 
 ## What it does
 
-- Starts in tens of milliseconds, a dissolve to black when you log in, and no text flashing on the
+- Starts in tens of milliseconds, a fade to solid black when you log in (about 350 ms, black held until the session takes over, none with motion off), and no text flashing on the
   tty in between.
 - Every monitor gets the face; the field is on the one with the keyboard. The screens go dark after
   a few idle minutes.
