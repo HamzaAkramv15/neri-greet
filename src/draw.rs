@@ -17,6 +17,7 @@ pub enum Act {
     Block,
     Field,
     Submit,
+    Peek,
     UserPrev,
     UserNext,
     Session,
@@ -65,6 +66,10 @@ pub struct G {
     pub layouts: Vec<String>,
     pub layout: usize,
     pub caps: bool,
+    pub shift: bool,
+    pub num: bool,
+    /// the eye in the field: the password is shown for a moment
+    pub peek: bool,
     pub field: Field,
     pub phase: Phase,
     /// вопрос PAM над полем
@@ -350,8 +355,24 @@ fn draw_login_orbit(ui: &mut Ui, g: &G, w: i32, dy: i32) {
     if g.caps {
         chip(ui, &mut right, "CAPS", t.warn);
     }
-    let inner = R::new(fr.x + 50, fr.y, (right - fr.x - 56).max(40), fr.h);
+    if g.shift {
+        chip(ui, &mut right, "SHIFT", t.text);
+    }
+    if g.num {
+        chip(ui, &mut right, "123", t.text_dim);
+    }
+    // the eye: hold to see what is typed (a mistake in a long password is found by looking, not by trying)
     if masked && !g.field.text.is_empty() {
+        let eye = R::new(right - 28, fr.y + (fr.h - 28) / 2, 28, 28);
+        if ui.hover(eye) || g.peek {
+            orbit::pill(ui, eye, t.text_faint.alpha(0.16), t.border);
+        }
+        orbit::glyph(ui, "eye", eye, 16, if g.peek { accent } else { t.text_dim });
+        ui.zone(eye, Act::Peek, Cur::Pointer);
+        right -= 34;
+    }
+    let inner = R::new(fr.x + 50, fr.y, (right - fr.x - 56).max(40), fr.h);
+    if masked && !g.field.text.is_empty() && !g.peek {
         // round dots, not squares; the cursor after the last one
         let n = g.field.text.chars().count() as i32;
         let step = 15;
@@ -367,7 +388,7 @@ fn draw_login_orbit(ui: &mut Ui, g: &G, w: i32, dy: i32) {
         }
         ui.cv.pop_clip();
     } else {
-        ui.field_text(inner, &g.field, &hint, focused, masked, Some((t.text_faint, ring)));
+        ui.field_text(inner, &g.field, &hint, focused, masked && !g.peek, Some((t.text_faint, ring)));
     }
     ui.zone(R::new(fr.x, fr.y, send.x - fr.x, fr.h), Act::Field, Cur::Text);
     // the arrow that sends it (the accent when there is something to send)

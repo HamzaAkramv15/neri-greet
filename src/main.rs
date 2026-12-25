@@ -89,6 +89,9 @@ fn state(v: &serde_json::Value, demo: bool) -> G {
         layouts,
         layout: 0,
         caps: false,
+        shift: false,
+        num: false,
+        peek: false,
         field,
         phase: Phase::Pass,
         prompt: String::new(),
@@ -194,7 +197,7 @@ fn shot(args: &[String]) -> i32 {
     let wall = data::wall();
     let mut fonts = fonts(&Look::from_json(&v, None));
     let mut ic = neri_px::icons::Icons::new("");
-    for target in ["pass", "busy", "wrong", "caps", "prompt", "name", "other", "second", "minimal", "demo"] {
+    for target in ["pass", "busy", "wrong", "caps", "keys", "peek", "prompt", "name", "other", "second", "minimal", "demo"] {
         let mut g = state(&v, target == "demo");
         g.opts.list = true;
         g.set_wall(if target == "minimal" { None } else { wall.clone() });
@@ -214,6 +217,16 @@ fn shot(args: &[String]) -> i32 {
                 g.field.set("xxxxxx");
                 g.fails = 1;
                 g.caps = true;
+            }
+            "keys" => {
+                g.field.set("xxxxxx");
+                g.caps = true;
+                g.shift = true;
+                g.num = true;
+            }
+            "peek" => {
+                g.field.set("hunter42");
+                g.peek = true;
             }
             "prompt" => {
                 g.phase = Phase::Prompt { hidden: false };

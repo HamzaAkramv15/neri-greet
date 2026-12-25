@@ -439,6 +439,7 @@ impl App {
 
     fn submit(&mut self) {
         let g = &mut self.g;
+        g.peek = false;
         let mut text = std::mem::replace(&mut g.field.text, String::with_capacity(1024));
         g.field.wipe();
         g.status.clear();
@@ -481,6 +482,10 @@ impl App {
 
     fn act(&mut self, a: Act, back: bool) {
         // the round arrow in the Orbit field: the same as Enter
+        if a == Act::Peek {
+            self.g.peek = !self.g.peek;
+            return;
+        }
         if a == Act::Submit {
             if !matches!(self.g.phase, Phase::Busy | Phase::Done) {
                 self.submit();
@@ -754,8 +759,10 @@ impl KeyboardHandler for App {
     fn release_key(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, _: KeyEvent) {}
     fn update_modifiers(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, _: u32, m: Modifiers, _: RawModifiers, layout: u32) {
         self.mods = m;
-        if self.g.caps != m.caps_lock || self.g.layout != layout as usize {
+        if self.g.caps != m.caps_lock || self.g.shift != m.shift || self.g.num != m.num_lock || self.g.layout != layout as usize {
             self.g.caps = m.caps_lock;
+            self.g.shift = m.shift;
+            self.g.num = m.num_lock;
             self.g.layout = layout as usize;
             self.dirty_main();
         }
